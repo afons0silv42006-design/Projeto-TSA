@@ -5,7 +5,7 @@ Repositorio do projeto da UC de TSA
 - Afonso SIlva
 - Cristiano Silva
 
-## Ideia do 
+## Ideia do Projeto 
 
 A ideia deste trabalho é criar um script em Bash com um menu no terminal para gerir os registos dos alunos de uma turma. Os dados ficam guardados num ficheiro de texto e o utilizador pode gerir a lista escolhendo as opções no menu.
 
