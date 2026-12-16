@@ -22,12 +22,13 @@ while true; do
     fi
 done
 
-# 3. Preparar a pasta da turma e os ficheiros base
+# 3. Preparar a pasta da turma e os ficheiros base com cabecalho
 pasta_turma="escola/$ano/$turma"
 ficheiro_alunos="$pasta_turma/alunos.csv"
 ficheiro_notas="$pasta_turma/notas.csv"
 
 mkdir -p "$pasta_turma/presencas"
+
 if [ ! -f "$ficheiro_alunos" ]; then
     printf '\xEF\xBB\xBFNumero de Aluno;Nome Completo\n' > "$ficheiro_alunos"
 fi
@@ -70,5 +71,45 @@ while true; do
 
         echo "$num_aluno;$nome" >> "$ficheiro_alunos"
         echo "Aluno $nome adicionado com sucesso!"
+
+    elif [ "$opcao" = "2" ]; then
+        total=$(tail -n +2 "$ficheiro_alunos" | wc -l)
+
+        if [ "$total" -eq 0 ]; then
+            echo "Ainda nao existem alunos registados nesta turma."
+            continue
+        fi
+
+        echo ""
+        printf "%-15s | %s\n" "NUMERO" "NOME COMPLETO"
+        echo "----------------------------------------"
+        tail -n +2 "$ficheiro_alunos" | awk -F";" '{ printf "%-15s | %s\n", $1, $2 }'
+        echo "----------------------------------------"
+        echo "Total de alunos: $total"
+
+    elif [ "$opcao" = "3" ]; then
+        read -p "Pesquisar por nome ou numero: " termo
+
+        if [ -z "$termo" ]; then
+            echo "ERRO: Introduz algo para pesquisar."
+            continue
+        fi
+
+        resultados=$(tail -n +2 "$ficheiro_alunos" | grep -i "$termo")
+
+        if [ -z "$resultados" ]; then
+            echo "Nenhum aluno encontrado para '$termo'."
+        else
+            echo ""
+            printf "%-15s | %s\n" "NUMERO" "NOME COMPLETO"
+            echo "----------------------------------------"
+            echo "$resultados" | awk -F";" '{ printf "%-15s | %s\n", $1, $2 }'
+        fi
+
+    elif [ "$opcao" = "0" ]; then
+        echo "A sair..."
+        break
+    else
+        echo "Opcao invalida!"
     fi
-done 
+done
