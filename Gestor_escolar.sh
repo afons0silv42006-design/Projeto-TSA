@@ -12,6 +12,11 @@ while true; do
     fi
 done
 
+# Ciclo pra trocar de turma
+while true; do
+
+    echo ""
+
 # 2. Pedir e validar a turma
 while true; do
     read -p "Turma (ex: 10A): " turma
@@ -48,6 +53,7 @@ while true; do
     echo "3. Pesquisar aluno"
     echo "4. Marcar / atualizar presencas"
     echo "5. Ver total de presencas"
+    echo "T. Trocar de turma"
     echo "0. Sair"
     read -p "Escolha uma opcao: " opcao
 
@@ -173,11 +179,14 @@ elif [ "$opcao" = "5" ]; then
     else
     echo "$resumo"
     fi
-
+elif [[ "$opcao" =~ ^[tT]$ ]]; then
+        echo "A sair da turma $turma..."
+        break
 elif [ "$opcao" = "0" ]; then
     echo "A sair..."
-    break
+    exit 0
     else
         echo "Opcao invalida!"
     fi
+    done
 done
