@@ -190,21 +190,6 @@ elif [ "$opcao" = "6" ]; then
         continue
     fi
 
-    read -p "Numero de aluno (9 digitos): " num_aluno
-
-    if [[ ! $num_aluno =~ ^[0-9]{9}$ ]]; then
-        echo "ERRO: O numero de aluno tem de ter exatamente 9 digitos."
-        continue
-    fi
-
-    if ! grep -q "^$num_aluno;" "$ficheiro_alunos"; then
-        echo "ERRO: Nao existe nenhum aluno com o numero $num_aluno."
-        continue
-    fi
-
-    nome_aluno=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep "^$num_aluno;" | awk -F";" '{ print $2 }')
-    echo "A registar nota para: $nome_aluno"
-
     read -p "Nome da avaliacao (ex: Teste1, Trabalho): " avaliacao
 
     if [ -z "$avaliacao" ]; then
@@ -217,16 +202,48 @@ elif [ "$opcao" = "6" ]; then
         continue
     fi
 
-    read -p "Nota (0 a 20): " nota
-    nota="${nota/,/.}"
+    while true; do
+        echo ""
+        echo "=== LANCAR NOTAS: $avaliacao ==="
+        tail -n +2 "$ficheiro_alunos" | tr -d '\r' | awk -F";" '{ printf "%2d) %-25s (%s)\n", NR, $2, $1 }'
+        echo " 0) Terminar e voltar ao menu"
+        echo ""
 
-    if [[ ! $nota =~ ^(20(\.0{1,2})?|([0-9]|1[0-9])(\.[0-9]{1,2})?)$ ]]; then
-        echo "ERRO: Nota invalida! Introduz um valor entre 0 e 20 (ex: 15 ou 14.5)."
-        continue
-    fi
+        read -p "Seleciona o aluno (1 a $total) ou 0 para sair: " escolha
 
-    echo "$num_aluno;$avaliacao;$nota" >> "$ficheiro_notas"
-     echo "Nota registada com sucesso!"
+        if [ "$escolha" = "0" ]; then
+            echo "Lancamento de notas terminado."
+            break
+        fi
+
+        if [[ ! $escolha =~ ^[0-9]+$ ]] || [ "$escolha" -lt 1 ] || [ "$escolha" -gt "$total" ]; then
+            echo "ERRO: Escolha invalida! Introduz um numero entre 1 e $total (ou 0 para sair)."
+            continue
+        fi
+
+        linha=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | sed -n "${escolha}p")
+        num_aluno=$(echo "$linha" | awk -F";" '{ print $1 }')
+        nome_aluno=$(echo "$linha" | awk -F";" '{ print $2 }')
+
+    while true; do
+        read -p "Nota de $nome_aluno (0 a 20) [Enter para cancelar]: " nota
+
+        if [ -z "$nota" ]; then
+            echo "Nota cancelada para $nome_aluno."
+            break
+        fi
+
+        nota="${nota/,/.}"
+
+        if [[ $nota =~ ^(20(\.0{1,2})?|([0-9]|1[0-9])(\.[0-9]{1,2})?)$ ]]; then
+            echo "$num_aluno;$avaliacao;$nota" >> "$ficheiro_notas"
+            echo "Nota $nota registada para $nome_aluno!"
+                break
+            else
+                echo "ERRO: Nota invalida! Usa um valor entre 0 e 20 (ex: 15 ou 14.5)."
+            fi
+    done
+done
 
 elif [ "$opcao" = "7" ]; then
     total_notas=$(tail -n +2 "$ficheiro_notas" | wc -l)
@@ -236,19 +253,28 @@ elif [ "$opcao" = "7" ]; then
         continue
     fi
 
-     read -p "Numero de aluno a consultar: " num_aluno
+    total=$(tail -n +2 "$ficheiro_alunos" | wc -l)
 
-    if [[ ! $num_aluno =~ ^[0-9]{9}$ ]]; then
-        echo "ERRO: O numero de aluno tem de ter exatamente 9 digitos."
+    echo ""
+    echo "=== CONSULTAR NOTAS ==="
+    tail -n +2 "$ficheiro_alunos" | tr -d '\r' | awk -F";" '{ printf "%2d) %-25s (%s)\n", NR, $2, $1 }'
+    echo " 0) Voltar ao menu"
+    echo ""
+
+    read -p "Seleciona o aluno (1 a $total) ou 0 para voltar: " escolha
+
+    if [ "$escolha" = "0" ]; then
         continue
     fi
 
-    if ! grep -q "^$num_aluno;" "$ficheiro_alunos"; then
-        echo "ERRO: Nao existe nenhum aluno com o numero $num_aluno."
+    if [[ ! $escolha =~ ^[0-9]+$ ]] || [ "$escolha" -lt 1 ] || [ "$escolha" -gt "$total" ]; then
+        echo "ERRO: Escolha invalida!"
         continue
     fi
 
-    nome_aluno=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep "^$num_aluno;" | awk -F";" '{ print $2 }')
+    linha=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | sed -n "${escolha}p")
+    num_aluno=$(echo "$linha" | awk -F";" '{ print $1 }')
+    nome_aluno=$(echo "$linha" | awk -F";" '{ print $2 }')
     notas_aluno=$(tail -n +2 "$ficheiro_notas" | tr -d '\r' | grep "^$num_aluno;")
 
     if [ -z "$notas_aluno" ]; then
