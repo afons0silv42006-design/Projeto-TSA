@@ -53,6 +53,8 @@ while true; do
     echo "3. Pesquisar aluno"
     echo "4. Marcar / atualizar presencas"
     echo "5. Ver total de presencas"
+    echo "6. Registar nota"
+    echo "7. Consultar notas e media"
     echo "T. Trocar de turma"
     echo "0. Sair"
     read -p "Escolha uma opcao: " opcao
@@ -179,9 +181,94 @@ elif [ "$opcao" = "5" ]; then
     else
     echo "$resumo"
     fi
+
+elif [ "$opcao" = "6" ]; then
+    total=$(tail -n +2 "$ficheiro_alunos" | wc -l)
+
+    if [ "$total" -eq 0 ]; then
+        echo "Ainda nao existem alunos registados nesta turma."
+        continue
+    fi
+
+    read -p "Numero de aluno (9 digitos): " num_aluno
+
+    if [[ ! $num_aluno =~ ^[0-9]{9}$ ]]; then
+        echo "ERRO: O numero de aluno tem de ter exatamente 9 digitos."
+        continue
+    fi
+
+    if ! grep -q "^$num_aluno;" "$ficheiro_alunos"; then
+        echo "ERRO: Nao existe nenhum aluno com o numero $num_aluno."
+        continue
+    fi
+
+    nome_aluno=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep "^$num_aluno;" | awk -F";" '{ print $2 }')
+    echo "A registar nota para: $nome_aluno"
+
+    read -p "Nome da avaliacao (ex: Teste1, Trabalho): " avaliacao
+
+    if [ -z "$avaliacao" ]; then
+        echo "ERRO: O nome da avaliacao nao pode ficar vazio."
+        continue
+    fi
+
+    if [[ "$avaliacao" == *";"* ]]; then
+        echo "ERRO: O nome da avaliacao nao pode conter ponto e virgula (;)."
+        continue
+    fi
+
+    read -p "Nota (0 a 20): " nota
+    nota="${nota/,/.}"
+
+    if [[ ! $nota =~ ^(20(\.0{1,2})?|([0-9]|1[0-9])(\.[0-9]{1,2})?)$ ]]; then
+        echo "ERRO: Nota invalida! Introduz um valor entre 0 e 20 (ex: 15 ou 14.5)."
+        continue
+    fi
+
+    echo "$num_aluno;$avaliacao;$nota" >> "$ficheiro_notas"
+     echo "Nota registada com sucesso!"
+
+elif [ "$opcao" = "7" ]; then
+    total_notas=$(tail -n +2 "$ficheiro_notas" | wc -l)
+
+    if [ "$total_notas" -eq 0 ]; then
+        echo "Ainda nao existem notas registadas nesta turma."
+        continue
+    fi
+
+     read -p "Numero de aluno a consultar: " num_aluno
+
+    if [[ ! $num_aluno =~ ^[0-9]{9}$ ]]; then
+        echo "ERRO: O numero de aluno tem de ter exatamente 9 digitos."
+        continue
+    fi
+
+    if ! grep -q "^$num_aluno;" "$ficheiro_alunos"; then
+        echo "ERRO: Nao existe nenhum aluno com o numero $num_aluno."
+        continue
+    fi
+
+    nome_aluno=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep "^$num_aluno;" | awk -F";" '{ print $2 }')
+    notas_aluno=$(tail -n +2 "$ficheiro_notas" | tr -d '\r' | grep "^$num_aluno;")
+
+    if [ -z "$notas_aluno" ]; then
+        echo "O aluno $nome_aluno ainda nao tem notas registadas."
+        continue
+    fi
+
+    echo ""
+    echo "=== NOTAS: $nome_aluno ($num_aluno) ==="
+    printf "%-25s | %s\n" "AVALIACAO" "NOTA"
+    echo "------------------------------------"
+    echo "$notas_aluno" | awk -F";" '{ printf "%-25s | %s\n", $2, $3 }'
+    echo "------------------------------------"
+
+    media=$(echo "$notas_aluno" | LC_NUMERIC=C awk -F";" '{ soma += $3; cont++ } END { printf "%.2f", soma/cont }')
+    echo "Media final: $media / 20"
+
 elif [[ "$opcao" =~ ^[tT]$ ]]; then
-        echo "A sair da turma $turma..."
-        break
+    echo "A sair da turma $turma..."
+    break
 elif [ "$opcao" = "0" ]; then
     echo "A sair..."
     exit 0
