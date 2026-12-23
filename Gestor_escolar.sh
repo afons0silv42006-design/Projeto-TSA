@@ -232,7 +232,7 @@ elif [ "$opcao" = "7" ]; then
     total_notas=$(tail -n +2 "$ficheiro_notas" | wc -l)
 
     if [ "$total_notas" -eq 0 ]; then
-        echo "Ainda nao existem notas registadas nesta turma."
+        echo "Ainda nao existem notas registadas ."
         continue
     fi
 
