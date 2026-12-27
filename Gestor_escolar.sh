@@ -55,6 +55,7 @@ while true; do
     echo "5. Ver total de presencas"
     echo "6. Registar nota"
     echo "7. Consultar notas e media"
+    echo "8. Sortear grupos de 2"
     echo "T. Trocar de turma"
     echo "0. Sair"
     read -p "Escolha uma opcao: " opcao
@@ -291,6 +292,38 @@ elif [ "$opcao" = "7" ]; then
 
     media=$(echo "$notas_aluno" | LC_NUMERIC=C awk -F";" '{ soma += $3; cont++ } END { printf "%.2f", soma/cont }')
     echo "Media final: $media / 20"
+
+elif [ "$opcao" = "8" ]; then
+    total=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep -v '^$' | wc -l)
+
+    if [ "$total" -lt 2 ]; then
+        echo "Precisas de pelo menos 2 alunos registados para sortear grupos."
+        continue
+    fi
+
+    grupos=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep -v '^$' | awk -F";" '{ print $2 }' | shuf | paste -d ";" - - | awk -F";" '{
+        if ($2 == "")
+            printf "Grupo %2d: %s (sem par)\n", NR, $1
+        else
+            printf "Grupo %2d: %s  |  %s\n", NR, $1, $2
+    }')
+
+    echo ""
+    echo "=== GRUPOS SORTEADOS ($turma - $ano) ==="
+    echo "$grupos"
+    echo "----------------------------------------"
+
+    read -p "Queres guardar estes grupos num ficheiro? (s/n): " guardar
+    if [[ $guardar =~ ^[sS]$ ]]; then
+        hoje=$(date +%Y-%m-%d)
+        ficheiro_grupos="$pasta_turma/grupos_$hoje.txt"
+        {
+            echo "Grupos sorteados - Turma $turma ($ano) - $hoje"
+            echo "----------------------------------------"
+            echo "$grupos"
+        } > "$ficheiro_grupos"
+        echo "Grupos guardados em: $ficheiro_grupos"
+    fi
 
 elif [[ "$opcao" =~ ^[tT]$ ]]; then
     echo "A sair da turma $turma..."
