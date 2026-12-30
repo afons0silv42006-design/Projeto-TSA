@@ -191,6 +191,7 @@ while true; do
     echo "6. Registar nota"
     echo "7. Consultar notas e media"
     echo "8. Sortear grupos de 2"
+    echo "9. Exportar relatorio HTML"
     echo "T. Trocar de turma"
     echo "0. Sair"
     read -p "Escolha uma opcao: " opcao
@@ -459,6 +460,87 @@ elif [ "$opcao" = "8" ]; then
         } > "$ficheiro_grupos"
         echo "Grupos guardados em: $ficheiro_grupos"
     fi
+
+elif [ "$opcao" = "9" ]; then
+            total=$(tail -n +2 "$ficheiro_alunos" | tr -d '\r' | grep -v '^$' | wc -l)
+
+            if [ "$total" -eq 0 ]; then
+                echo "Ainda nao existem alunos registados nesta turma."
+                continue
+            fi
+
+            hoje=$(date +%Y-%m-%d)
+            ficheiro_html="$pasta_turma/relatorio_$hoje.html"
+            total_aulas=$(ls "$pasta_turma/presencas"/*.txt 2>/dev/null | wc -l)
+
+            cat << EOF > "$ficheiro_html"
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Relatório - Turma $turma ($ano)</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background-color: #f4f6f8; color: #333; }
+        .container { max-width: 800px; margin: auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; margin-bottom: 5px; }
+        .info { color: #666; margin-bottom: 20px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 10px 12px; text-align: left; }
+        th { background-color: #2c3e50; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        .centro { text-align: center; }
+        .rodape { margin-top: 20px; font-size: 12px; color: #888; text-align: right; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Relatório da Turma $turma ($ano)</h1>
+        <p class="info"><strong>Data:</strong> $hoje &nbsp;|&nbsp; <strong>Total de alunos:</strong> $total &nbsp;|&nbsp; <strong>Aulas registadas:</strong> $total_aulas</p>
+        <table>
+            <tr>
+                <th>Número</th>
+                <th>Nome Completo</th>
+                <th class="centro">Presenças</th>
+                <th class="centro">Média</th>
+            </tr>
+EOF
+
+            while IFS=";" read -r num nome || [ -n "$num" ]; do
+                if [ -z "$num" ]; then
+                    continue
+                fi
+
+                if [ "$total_aulas" -eq 0 ]; then
+                    presencas=0
+                else
+                    presencas=$(grep -h "^$num;" "$pasta_turma/presencas"/*.txt 2>/dev/null | wc -l)
+                fi
+
+                notas_aluno=$(tail -n +2 "$ficheiro_notas" | tr -d '\r' | grep "^$num;")
+                if [ -z "$notas_aluno" ]; then
+                    media="Sem notas"
+                else
+                    media_val=$(echo "$notas_aluno" | LC_NUMERIC=C awk -F";" '{ soma += $3; cont++ } END { printf "%.2f", soma/cont }')
+                    media="$media_val / 20"
+                fi
+
+                echo "            <tr><td>$num</td><td>$nome</td><td class=\"centro\">$presencas / $total_aulas</td><td class=\"centro\">$media</td></tr>" >> "$ficheiro_html"
+            done < <(tail -n +2 "$ficheiro_alunos" | tr -d '\r')
+
+            cat << EOF >> "$ficheiro_html"
+        </table>
+        <p class="rodape">Gerado automaticamente pelo Sistema de Gestão Escolar</p>
+    </div>
+</body>
+</html>
+EOF
+
+            echo "Relatorio gerado com sucesso em: $ficheiro_html"
+
+            read -p "Queres abrir o relatorio no navegador? (s/n): " abrir
+            if [[ $abrir =~ ^[sS]$ ]]; then
+                start "$ficheiro_html" 2>/dev/null || xdg-open "$ficheiro_html" 2>/dev/null || echo "Abre o ficheiro manualmente em: $ficheiro_html"
+            fi
 
 elif [[ "$opcao" =~ ^[tT]$ ]]; then
     echo "A sair da turma $turma..."
