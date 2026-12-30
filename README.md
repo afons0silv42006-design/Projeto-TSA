@@ -43,7 +43,10 @@ Como funciona cada parte:
 2. Adicionar alunos à turma (validando os dados com expressões regulares), listar todos os alunos ou pesquisar um aluno.
 3. Marcar as presenças do dia ou atualizar as presenças de uma data anterior, e ver o total de presenças de cada aluno.
 4. Registar notas dos alunos (validando valores de 0 a 20) e consultar as notas ou a média.
-5. Funcianalidade de sortear grupos aleatórios de dois alunos e exportar dados para CSV ou HTML.
+5. Funcianalidade de sortear grupos aleatórios de dois alunos e exportar dados para CSV.
 6. Sair do programa.
 
 ## Ambiente de desenvolvimento 
+
+## Alteração 
+Criação de menu na seleção de turmas 
