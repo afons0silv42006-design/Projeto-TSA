@@ -12,38 +12,173 @@ while true; do
     fi
 done
 
-# Ciclo pra trocar de turma
+pasta_ano="escola/$ano"
+mkdir -p "$pasta_ano"
+
+# Ciclo principal do ano (quando carregas em T na turma, voltas aqui)
 while true; do
+
+    turma=""
+
+    # 2. Menu de Gestao de Turmas
+    while [ -z "$turma" ]; do
+        turmas=$(ls -1 -d "$pasta_ano"/*/ 2>/dev/null | sed 's|/$||; s|.*/||' | sort)
+        total_turmas=$(echo "$turmas" | grep -v '^$' | wc -l)
+
+        echo ""
+        echo "=== GESTAO DE TURMAS ($ano) ==="
+        echo "1. Entrar numa turma"
+        echo "2. Criar nova turma"
+        echo "3. Listar turmas existentes"
+        echo "4. Pesquisar aluno no ano"
+        echo "5. Apagar turma"
+        echo "0. Sair"
+        read -p "Escolha uma opcao: " opcao_ano
+
+        if [ "$opcao_ano" = "1" ]; then
+            if [ "$total_turmas" -eq 0 ]; then
+                echo "Ainda nao existem turmas neste ano. Cria uma primeiro (opcao 2)."
+                continue
+            fi
+
+            echo ""
+            echo "=== ESCOLHER TURMA ==="
+            echo "$turmas" | awk '{ printf "%2d) %s\n", NR, $0 }'
+            echo " 0) Voltar"
+            echo ""
+            read -p "Seleciona a turma (1 a $total_turmas) ou 0 para voltar: " escolha
+
+            if [ "$escolha" = "0" ]; then
+                continue
+            fi
+
+            if [[ ! $escolha =~ ^[0-9]+$ ]] || [ "$escolha" -lt 1 ] || [ "$escolha" -gt "$total_turmas" ]; then
+                echo "ERRO: Escolha invalida!"
+                continue
+            fi
+
+            turma=$(echo "$turmas" | sed -n "${escolha}p")
+
+        elif [ "$opcao_ano" = "2" ]; then
+            read -p "Nome da nova turma (ex: 10A): " nova_turma
+
+            if [[ ! $nova_turma =~ ^[0-9]{1,2}[A-Z]$ ]]; then
+                echo "ERRO: Formato invalido! Usa por exemplo: 10A ou 12B."
+                continue
+            fi
+
+            if [ -d "$pasta_ano/$nova_turma" ]; then
+                echo "ERRO: A turma $nova_turma ja existe neste ano."
+                continue
+            fi
+
+            mkdir -p "$pasta_ano/$nova_turma/presencas"
+            printf '\xEF\xBB\xBFNumero de Aluno;Nome Completo\n' > "$pasta_ano/$nova_turma/alunos.csv"
+            printf '\xEF\xBB\xBFNumero de Aluno;Avaliacao;Nota\n' > "$pasta_ano/$nova_turma/notas.csv"
+            echo "Turma $nova_turma criada com sucesso!"
+
+            read -p "Queres entrar ja na turma $nova_turma? (s/n): " entrar
+            if [[ $entrar =~ ^[sS]$ ]]; then
+                turma="$nova_turma"
+            fi
+
+        elif [ "$opcao_ano" = "3" ]; then
+            if [ "$total_turmas" -eq 0 ]; then
+                echo "Ainda nao existem turmas criadas neste ano."
+                continue
+            fi
+
+            echo ""
+            printf "%-8s | %-10s | %s\n" "TURMA" "ALUNOS" "AULAS REGISTADAS"
+            echo "----------------------------------------"
+            while read -r t; do
+                n_alunos=$(tail -n +2 "$pasta_ano/$t/alunos.csv" 2>/dev/null | tr -d '\r' | grep -v '^$' | wc -l)
+                n_aulas=$(ls "$pasta_ano/$t/presencas"/*.txt 2>/dev/null | wc -l)
+                printf "%-8s | %-10s | %s\n" "$t" "$n_alunos" "$n_aulas"
+            done <<< "$turmas"
+            echo "----------------------------------------"
+            echo "Total de turmas: $total_turmas"
+
+        elif [ "$opcao_ano" = "4" ]; then
+            if [ "$total_turmas" -eq 0 ]; then
+                echo "Ainda nao existem turmas neste ano."
+                continue
+            fi
+
+            read -p "Pesquisar por nome ou numero: " termo
+
+            if [ -z "$termo" ]; then
+                echo "ERRO: Introduz algo para pesquisar."
+                continue
+            fi
+
+            encontrou=0
+            while read -r t; do
+                res=$(tail -n +2 "$pasta_ano/$t/alunos.csv" 2>/dev/null | tr -d '\r' | grep -i "$termo")
+                if [ -n "$res" ]; then
+                    if [ "$encontrou" -eq 0 ]; then
+                        echo ""
+                        printf "%-8s | %-15s | %s\n" "TURMA" "NUMERO" "NOME COMPLETO"
+                        echo "--------------------------------------------------"
+                        encontrou=1
+                    fi
+                    echo "$res" | awk -F";" -v turma_nome="$t" '{ printf "%-8s | %-15s | %s\n", turma_nome, $1, $2 }'
+                fi
+            done <<< "$turmas"
+
+            if [ "$encontrou" -eq 0 ]; then
+                echo "Nenhum aluno encontrado para '$termo' no ano $ano."
+            fi
+
+        elif [ "$opcao_ano" = "5" ]; then
+            if [ "$total_turmas" -eq 0 ]; then
+                echo "Ainda nao existem turmas para apagar."
+                continue
+            fi
+
+            echo ""
+            echo "=== APAGAR TURMA ==="
+            echo "$turmas" | awk '{ printf "%2d) %s\n", NR, $0 }'
+            echo " 0) Cancelar"
+            echo ""
+            read -p "Seleciona a turma a apagar (1 a $total_turmas) ou 0 para cancelar: " escolha
+
+            if [ "$escolha" = "0" ]; then
+                continue
+            fi
+
+            if [[ ! $escolha =~ ^[0-9]+$ ]] || [ "$escolha" -lt 1 ] || [ "$escolha" -gt "$total_turmas" ]; then
+                echo "ERRO: Escolha invalida!"
+                continue
+            fi
+
+            turma_apagar=$(echo "$turmas" | sed -n "${escolha}p")
+            echo "ATENCAO: Vais apagar a turma $turma_apagar e TODOS os seus dados (alunos, notas e presencas)!"
+            read -p "Para confirmar, escreve o nome exato da turma ($turma_apagar): " confirmacao
+
+            if [ -n "$turma_apagar" ] && [ "$confirmacao" = "$turma_apagar" ]; then
+                rm -rf "$pasta_ano/$turma_apagar"
+                echo "Turma $turma_apagar apagada com sucesso."
+            else
+                echo "Confirmacao incorreta. Operacao cancelada."
+            fi
+
+        elif [ "$opcao_ano" = "0" ]; then
+            echo "A sair do programa..."
+            exit 0
+        else
+            echo "Opcao invalida!"
+        fi
+    done
+
+    # 3. Atualizar caminhos para a turma escolhida
+    pasta_turma="$pasta_ano/$turma"
+    ficheiro_alunos="$pasta_turma/alunos.csv"
+    ficheiro_notas="$pasta_turma/notas.csv"
 
     echo ""
-
-# 2. Pedir e validar a turma
-while true; do
-    read -p "Turma (ex: 10A): " turma
-    if [[ $turma =~ ^[0-9]{1,2}[A-Z]$ ]]; then
-        break
-    else
-        echo "ERRO: Formato invalido! Usa por exemplo: 10A ou 12B."
-    fi
-done
-
-# 3. Preparar a pasta da turma e os ficheiros base com cabecalho
-pasta_turma="escola/$ano/$turma"
-ficheiro_alunos="$pasta_turma/alunos.csv"
-ficheiro_notas="$pasta_turma/notas.csv"
-
-mkdir -p "$pasta_turma/presencas"
-
-if [ ! -f "$ficheiro_alunos" ]; then
-    printf '\xEF\xBB\xBFNumero de Aluno;Nome Completo\n' > "$ficheiro_alunos"
-fi
-
-if [ ! -f "$ficheiro_notas" ]; then
-    printf '\xEF\xBB\xBFNumero de Aluno;Avaliacao;Nota\n' > "$ficheiro_notas"
-fi
-
-echo "A trabalhar na turma $turma ($ano)."
-
+    echo "A trabalhar na turma $turma ($ano)."
+    
 # 4. Menu Principal
 while true; do
     echo ""
