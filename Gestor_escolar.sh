@@ -178,7 +178,7 @@ elif [ "$opcao" = "5" ]; then
     resumo=$(cat "$pasta_turma/presencas"/*.txt | sed 's/;/ - /' | sort | uniq -c)
 
     if [ -z "$resumo" ]; then
-    echo "Nenhum aluno teve presenca marcada nas aulas registadas."
+    echo "Nenhum aluno tem presenca marcada nas aulas registadas."
     else
     echo "$resumo"
     fi
@@ -241,7 +241,7 @@ elif [ "$opcao" = "6" ]; then
             echo "Nota $nota registada para $nome_aluno!"
                 break
             else
-                echo "ERRO: Nota invalida! Usa um valor entre 0 e 20 (ex: 15 ou 14.5)."
+                echo "ERRO: Nota invalida! Usa um valor entre 0 e 20 (ex: 15 ou 15.5)."
             fi
     done
 done
